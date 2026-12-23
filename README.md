@@ -9,7 +9,12 @@ GXkeyLight seeks to address the need for a better greenscreen keyer in OBS, espe
 
 Smoother, more accurate keying, proper spillmattes, edgemattes, lightwrapping, etc.. in one easy effect!
 
-This .effect file is meant to be used with Exeldro's fantastic OBS-shaderfilter. Simply extract to obs-shaderfilter's examples folder to load the .effect filter from file into a new User-defined shader.
+Notes:
+- Screen Balance should be around 50 for green screens and 95 for blue screens
+- Use Despill Bias if green/blue tint remains on skin tones or edges. Remember to use colors that counter-act the spill! (green greys out red, orange greys out blue, warms & cools, color theory!)
+- Don't use too much lightwrap..
+
+This .effect file is meant to be used with Exeldro's fantastic OBS-shaderfilter. Simply extract to obs-shaderfilter's examples folder to easily load the .effect filter from file into a new User-defined shader.
 
 Hope this helps you!
 -graveyard

@@ -11,7 +11,7 @@ Smoother, more accurate keying, proper spillmattes, edgemattes, lightwrapping, e
 
 Notes:
 - Screen Balance should be around 50 for green screens and 95 for blue screens
-- Use Despill Bias if green/blue tint remains on skin tones or edges. Remember to use colors that counter-act the spill! (green greys out red, orange greys out blue, warms & cools, color theory!)
+- Use Despill Bias if green/blue tint remains on skin tones or edges. Remember to use colors that counter-act the spill! (green greys out red, orange greys out blue, warms & cools)
 - Don't use too much lightwrap..
 
 This .effect file is meant to be used with Exeldro's fantastic OBS-shaderfilter. Simply extract to obs-shaderfilter's examples folder to easily load the .effect filter from file into a new User-defined shader.

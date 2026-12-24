@@ -1,5 +1,14 @@
+//GXkeyLight 1.2 by graveyard420woo (linear Keylight + red halo neutralizer + 2-ring edge cleanup)
 uniform float4x4 ViewProj;
 uniform texture2d image;
+
+// ==========================================
+// 0. PLUGIN HEADER BANNER
+// ==========================================
+uniform string GX_Banner<
+    string label = " ";
+    string widget_type = "info";
+> = "<pre><font color='#eee80a'>╔════════════════════════════════════════════╗\n║   ▄▄▄  ▄ ▄ █ ▄ ▄▄▄ ▄ ▄ █   ▄ ▄▄▄ █    ▄    ║\n║  █ ▄▄  ▀▄▀ █▀▄ █▀█ ▀▄▀ █   █ █▄█ █▀▄ ▀█▀   ║\n║  ▀▄▄█  ▄▀▄ █ ▀ ▀▄▄  ▄▀ █▄▄ █ ▄▄▀ █ █  ▀▄   ║\n║ ░▒▓ GXkeyLight v1.2 // GRAVEYARD420WOO ▓▒░ ║\n╚════════════════════════════════════════════╝</font></pre>";
 
 // ==========================================
 // 1. KEYLIGHT CORE PARAMETERS
@@ -60,8 +69,37 @@ uniform float4 Despill_Bias<
     string widget_type = "color";
 > = {0.5, 0.5, 0.5, 1.0};
 
+uniform float Despill_Strength<
+    string label = "Despill Strength";
+    string widget_type = "slider";
+    float minimum = 0.0;
+    float maximum = 1.5;
+    float step = 0.01;
+> = 1.0;
+
+uniform float Red_Halo_Neutralize<
+    string label = "Red Halo Neutralize (Edge De-Fringe)";
+    string widget_type = "slider";
+    float minimum = 0.0;
+    float maximum = 1.0;
+    float step = 0.01;
+> = 0.5;
+
+uniform int Replace_Method<
+    string label = "Screen Replace Method";
+    string widget_type = "select";
+    int option_0_value = 3;
+    string option_0_label = "Soft Colour";
+    int option_1_value = 2;
+    string option_1_label = "Hard Colour";
+    int option_2_value = 1;
+    string option_2_label = "Source";
+    int option_3_value = 0;
+    string option_3_label = "None";
+> = 3;
+
 uniform float4 Replace_Colour<
-    string label = "Screen Replace (Soft Colour)";
+    string label = "Screen Replace Colour";
     string widget_type = "color";
 > = {0.5, 0.5, 0.5, 1.0};
 
@@ -90,7 +128,7 @@ uniform float Edge_Jitter_Cleanup<
     float minimum = 0.0;
     float maximum = 1.0;
     float step = 0.01;
-> = 0.20;
+> = 0.35;
 
 uniform float4 Edge_Tint<
     string label = "Edge Color Trim / De-fringe";
@@ -159,60 +197,106 @@ VertData VSDefault(VertData v_in) {
 
 float3 kl_srgb_to_linear(float3 c) {
     float3 low  = c / 12.92;
-    float3 base = max((c + float3(0.055, 0.055, 0.055)) / 1.055, float3(0.0, 0.0, 0.0));
+    float3 base = max((c + float3(0.055, 0.055, 0.055)) / 1.055, float3(0.00001, 0.00001, 0.00001));
     float3 high = pow(base, float3(2.4, 2.4, 2.4));
     return lerp(low, high, step(float3(0.04045, 0.04045, 0.04045), c));
 }
 
 float3 kl_linear_to_srgb(float3 c) {
     float3 low  = c * 12.92;
-    float3 base = max(c, float3(0.0, 0.0, 0.0));
+    float3 base = max(c, float3(0.00001, 0.00001, 0.00001));
     float3 high = 1.055 * pow(base, float3(0.41666667, 0.41666667, 0.41666667)) - float3(0.055, 0.055, 0.055);
     return lerp(low, high, step(float3(0.0031308, 0.0031308, 0.0031308), c));
 }
 
+float kl_luma(float3 lin_c) {
+    return dot(lin_c, float3(0.2126, 0.7152, 0.0722));
+}
+
 float3 kl_reorder(float3 col, float3 scr_ref) {
     if (scr_ref.g >= scr_ref.r && scr_ref.g >= scr_ref.b) {
-        if (scr_ref.r <= scr_ref.b) return float3(col.g, col.r, col.b);
         return float3(col.g, col.b, col.r);
     } else if (scr_ref.b >= scr_ref.r && scr_ref.b >= scr_ref.g) {
-        if (scr_ref.r <= scr_ref.g) return float3(col.b, col.r, col.g);
-        return float3(col.b, col.g, col.r);
+        return float3(col.b, col.r, col.g);
     } else {
-        if (scr_ref.g <= scr_ref.b) return float3(col.r, col.g, col.b);
-        return float3(col.r, col.b, col.g);
+        return float3(col.r, col.g, col.b);
     }
 }
 
 float4 eval_keylight_sample(float2 sample_uv, float3 scr, float3 a_bias, float3 d_bias, float3 rep_col) {
     float4 src    = image.Sample(textureSampler, sample_uv);
     float3 v_zero = float3(0.0, 0.0, 0.0);
-    float3 rgb    = kl_srgb_to_linear(src.rgb);
+    float3 rgb    = kl_srgb_to_linear(saturate(src.rgb));
 
+    // 1. MATTE EXTRACTION (Alpha_Bias space, linear Screen_Gain)
     float3 pix_a = rgb / a_bias;
     float3 scr_a = scr / a_bias;
 
-    float3 p_ord = kl_reorder(pix_a, scr_a);
-    float3 s_ord = kl_reorder(scr_a, scr_a);
+    float3 pa_ord = kl_reorder(pix_a, scr_a);
+    float3 sa_ord = kl_reorder(scr_a, scr_a);
 
-    float s_pix = p_ord.x - lerp(p_ord.y, p_ord.z, Screen_Balance);
-    float s_scr = max(s_ord.x - lerp(s_ord.y, s_ord.z, Screen_Balance), 0.00001);
+    float s_pix_a = pa_ord.x - lerp(pa_ord.y, pa_ord.z, Screen_Balance);
+    float s_scr_a = max(sa_ord.x - lerp(sa_ord.y, sa_ord.z, Screen_Balance), 0.00001);
 
-    float t = max((Screen_Gain * Screen_Gain) * (s_pix / s_scr), 0.0);
-    float alpha_raw = 1.0 - t;
+    float t_alpha   = max(Screen_Gain * (s_pix_a / s_scr_a), 0.0);
+    float alpha_raw = 1.0 - t_alpha;
 
+    // 2. DESPILL (Decoupled from Screen_Gain, computed in Despill_Bias space)
     float3 pix_d = rgb / d_bias;
     float3 scr_d = scr / d_bias;
-    float3 despilled = max(v_zero, (pix_d - t * scr_d) * d_bias);
 
-    float max_fg = max(despilled.r, max(despilled.g, despilled.b));
+    float3 pd_ord = kl_reorder(pix_d, scr_d);
+    float3 sd_ord = kl_reorder(scr_d, scr_d);
+
+    float s_pix_d = pd_ord.x - lerp(pd_ord.y, pd_ord.z, Screen_Balance);
+    float s_scr_d = max(sd_ord.x - lerp(sd_ord.y, sd_ord.z, Screen_Balance), 0.00001);
+
+    float t_despill  = max(Despill_Strength * (s_pix_d / s_scr_d), 0.0);
+    float3 despilled = max(v_zero, (pix_d - t_despill * scr_d) * d_bias);
+
+    // 3. POST-DESPILL RED HALO NEUTRALIZER
+    if (Red_Halo_Neutralize > 0.001 && t_despill > 0.0001) {
+        float edge_zone  = 1.0 - smoothstep(0.75, 0.98, saturate(alpha_raw));
+        float spill_zone = saturate(t_despill * 3.0);
+        float halo_mask  = spill_zone * edge_zone;
+
+        if (halo_mask > 0.0001) {
+            if (scr.g >= scr.r && scr.g >= scr.b) {
+                float gb_floor   = max(despilled.g, despilled.b);
+                float red_excess = max(0.0, despilled.r - gb_floor);
+                despilled.r     -= red_excess * Red_Halo_Neutralize * halo_mask;
+            }
+            float edge_luma = kl_luma(despilled);
+            despilled       = lerp(despilled, float3(edge_luma, edge_luma, edge_luma), Red_Halo_Neutralize * 0.35 * halo_mask);
+        }
+    }
+
+    // 4. BRIGHT FOREGROUND PROTECTION & CLIPPING
+    float max_fg       = max(despilled.r, max(despilled.g, despilled.b));
     float alpha_bright = max(alpha_raw, max_fg);
 
-    float clip_range = max(Clip_White - Clip_Black, 0.00001);
+    float clip_range  = max(Clip_White - Clip_Black, 0.00001);
     float alpha_final = saturate((alpha_bright - Clip_Black) / clip_range);
 
-    float alpha_diff = alpha_final - saturate(alpha_bright);
-    float3 rgb_premult = max(v_zero, despilled + alpha_diff * rep_col);
+    // 5. SCREEN REPLACE METHOD
+    float alpha_b      = saturate(alpha_bright);
+    float3 rgb_premult = despilled;
+
+    if (alpha_final < alpha_b) {
+        rgb_premult = (alpha_b > 0.00001) ? (despilled * (alpha_final / alpha_b)) : v_zero;
+    } else if (alpha_final > alpha_b) {
+        float alpha_diff = alpha_final - alpha_b;
+        if (Replace_Method == 1) {
+            rgb_premult = max(v_zero, despilled + alpha_diff * rgb);
+        } else if (Replace_Method == 2) {
+            rgb_premult = max(v_zero, despilled + alpha_diff * rep_col);
+        } else if (Replace_Method == 3) {
+            float rep_luma  = max(kl_luma(rep_col), 0.0001);
+            float fg_luma   = kl_luma(despilled) / max(alpha_b, 0.05);
+            float3 soft_rep = rep_col * (min(fg_luma, 1.0) / rep_luma);
+            rgb_premult     = max(v_zero, despilled + alpha_diff * soft_rep);
+        }
+    }
 
     return float4(rgb_premult, alpha_final * src.a);
 }
@@ -239,7 +323,6 @@ float4 PSKeylight(VertData v_in) : TARGET {
         px = float2(1.0 / 1920.0, 1.0 / 1080.0);
     }
 
-    // 8-tap circular Poisson-like kernel directions
     float2 dirs[8];
     dirs[0] = float2( 1.0,  0.0);
     dirs[1] = float2(-1.0,  0.0);
@@ -251,7 +334,7 @@ float4 PSKeylight(VertData v_in) : TARGET {
     dirs[7] = float2(-0.7071, -0.7071);
 
     // ==========================================
-    // EDGE MATTE, MATTE CHOKE & JITTER CLEANUP
+    // 2-RING EDGE MATTE, JITTER CLEANUP & CHOKE
     // ==========================================
     float edge_matte = 0.0;
     bool need_spatial = (abs(Matte_Choke) > 0.0001) ||
@@ -260,28 +343,45 @@ float4 PSKeylight(VertData v_in) : TARGET {
                         (View_Mode == 3);
 
     if (need_spatial && Choke_Radius > 0.01) {
-        float alpha_min = alpha_final;
-        float alpha_max = alpha_final;
-        float alpha_sum = alpha_final;
-        float3 rgb_sum  = rgb_premult;
+        float alpha_min   = alpha_final;
+        float alpha_max   = alpha_final;
+        float alpha_w_sum = alpha_final * 1.5;
+        float3 rgb_w_sum  = rgb_premult * 1.5;
+        float weight_sum  = 1.5;
 
-        for (int i = 0; i < 8; i++) {
-            float2 offset = dirs[i] * px * Choke_Radius;
-            float4 s = eval_keylight_sample(v_in.uv + offset, scr, a_bias, d_bias, rep_col);
-            alpha_min  = min(alpha_min, s.a);
-            alpha_max  = max(alpha_max, s.a);
-            alpha_sum += s.a;
-            rgb_sum   += s.rgb;
+        // Inner ring (4 cardinal taps at 0.5x radius for gap-free blur & choke)
+        for (int j = 0; j < 4; j++) {
+            float2 offset_in = dirs[j] * px * (Choke_Radius * 0.5);
+            float4 s_in      = eval_keylight_sample(v_in.uv + offset_in, scr, a_bias, d_bias, rep_col);
+            alpha_min        = min(alpha_min, s_in.a);
+            alpha_max        = max(alpha_max, s_in.a);
+            alpha_w_sum     += s_in.a * 1.5;
+            rgb_w_sum       += s_in.rgb * 1.5;
+            weight_sum      += 1.5;
         }
 
-        float alpha_blur = alpha_sum / 9.0;
-        float3 rgb_blur  = rgb_sum / 9.0;
+        // Outer ring (8 taps at 1.0x radius)
+        for (int i = 0; i < 8; i++) {
+            float2 offset = dirs[i] * px * Choke_Radius;
+            float4 s      = eval_keylight_sample(v_in.uv + offset, scr, a_bias, d_bias, rep_col);
+            alpha_min     = min(alpha_min, s.a);
+            alpha_max     = max(alpha_max, s.a);
+            alpha_w_sum  += s.a;
+            rgb_w_sum    += s.rgb;
+            weight_sum   += 1.0;
+        }
 
-        // Isolate the perimeter edge ribbon (dilated outer edge minus eroded core)
-        edge_matte = saturate((alpha_max - alpha_min) * 1.25);
-        edge_matte = pow(edge_matte, Lightwrap_Falloff);
+        float alpha_blur = alpha_w_sum / weight_sum;
+        float3 rgb_blur  = rgb_w_sum / weight_sum;
 
-        // 1. Tight-Tolerance Matte Choke (-1.0 = Dilate/Grow, +1.0 = Erode/Shrink)
+        edge_matte = saturate((alpha_max - alpha_min) * 2.0);
+
+        // 1. Edge Jitter Cleanup (smooths perimeter compression chatter before choking)
+        float smooth_factor = saturate(Edge_Jitter_Cleanup * edge_matte);
+        alpha_final = lerp(alpha_final, alpha_blur, smooth_factor);
+        rgb_premult = lerp(rgb_premult, rgb_blur, smooth_factor);
+
+        // 2. Tight-Tolerance Matte Choke (-1.0 = Dilate/Grow, +1.0 = Erode/Shrink)
         float alpha_choked = alpha_final;
         if (Matte_Choke > 0.0) {
             alpha_choked = lerp(alpha_final, alpha_min, Matte_Choke);
@@ -289,51 +389,56 @@ float4 PSKeylight(VertData v_in) : TARGET {
             alpha_choked = lerp(alpha_final, alpha_max, -Matte_Choke);
         }
 
-        // Scale premultiplied RGB cleanly if matte was shrunk so unpremultiplication stays artifact-free
-        if (alpha_final > 0.00001) {
-            rgb_premult = rgb_premult * (alpha_choked / alpha_final);
+        if (alpha_choked < alpha_final) {
+            if (alpha_final > 0.0001) {
+                rgb_premult *= (alpha_choked / alpha_final);
+            } else {
+                rgb_premult = v_zero;
+            }
+        } else if (alpha_choked > alpha_final) {
+            float3 fg_straight_avg = (alpha_w_sum > 0.0001) ? (rgb_w_sum / alpha_w_sum) : v_zero;
+            rgb_premult += (alpha_choked - alpha_final) * fg_straight_avg;
         }
         alpha_final = alpha_choked;
-
-        // 2. Edge Jitter Cleanup (softens high-frequency compression chatter strictly on the perimeter)
-        float smooth_factor = saturate(Edge_Jitter_Cleanup * edge_matte);
-        alpha_final = lerp(alpha_final, alpha_blur, smooth_factor);
-        rgb_premult = lerp(rgb_premult, rgb_blur, smooth_factor);
 
         // 3. Edge Color Trim / De-fringe
         float3 edge_trim = kl_srgb_to_linear(Edge_Tint.rgb);
         rgb_premult = lerp(rgb_premult, rgb_premult * edge_trim, edge_matte);
 
         // 4. Ambient Lightwrap
-        if (Lightwrap_Intensity > 0.001) {
-        float3 lw_col   = kl_srgb_to_linear(Lightwrap_Color.rgb) * Lightwrap_Intensity;
-        float wrap_mask = edge_matte * alpha_final;
-        rgb_premult     = rgb_premult + lw_col * wrap_mask * (float3(1.0, 1.0, 1.0) - min(rgb_premult, float3(1.0, 1.0, 1.0)));
+        if (Lightwrap_Intensity > 0.001 && edge_matte > 0.0001) {
+            float3 lw_col   = kl_srgb_to_linear(Lightwrap_Color.rgb) * Lightwrap_Intensity;
+            float wrap_fall = pow(max(edge_matte, 0.0001), Lightwrap_Falloff);
+            float wrap_mask = wrap_fall * alpha_final;
+            rgb_premult     = rgb_premult + lw_col * wrap_mask * (float3(1.0, 1.0, 1.0) - min(rgb_premult, float3(1.0, 1.0, 1.0)));
         }
-        }
-        // ==========================================
-        // DIAGNOSTIC VIEW MODES
-        // ==========================================
-        if (View_Mode == 1) {
+    }
+
+    // ==========================================
+    // DIAGNOSTIC VIEW MODES
+    // ==========================================
+    if (View_Mode == 1) {
         return float4(alpha_final, alpha_final, alpha_final, 1.0);
-        } else if (View_Mode == 2) {
+    } else if (View_Mode == 2) {
         if (alpha_final <= 0.001) return float4(0.0, 0.0, 0.0, 1.0);
         if (alpha_final >= 0.999) return float4(1.0, 1.0, 1.0, 1.0);
         return float4(0.5, 0.5, 0.5, 1.0);
-        } else if (View_Mode == 3) {
+    } else if (View_Mode == 3) {
         return float4(edge_matte, edge_matte, edge_matte, 1.0);
-        }
-        // Unpremultiply for OBS straight-alpha pipeline and re-encode to sRGB
-        float3 rgb_straight = v_zero;
-        if (alpha_final > 0.00001) {
+    }
+
+    // Unpremultiply for OBS straight-alpha pipeline and re-encode to sRGB
+    float3 rgb_straight = v_zero;
+    if (alpha_final > 0.00001) {
         rgb_straight = rgb_premult / alpha_final;
-        }
-        float3 out_srgb = kl_linear_to_srgb(saturate(rgb_straight));
-        return float4(out_srgb, alpha_final);
-        }
-        technique Draw {
-        pass {
+    }
+    float3 out_srgb = kl_linear_to_srgb(saturate(rgb_straight));
+    return float4(out_srgb, alpha_final);
+}
+
+technique Draw {
+    pass {
         vertex_shader = VSDefault(v_in);
         pixel_shader  = PSKeylight(v_in);
-        }
-        }
+    }
+}

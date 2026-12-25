@@ -14,7 +14,7 @@ Notes:
 - Use Despill Bias if green/blue tint remains on skin tones or edges. Remember to use colors that counter-act the spill! (green greys out red, orange greys out blue, warms & cools)
 - Don't use too much lightwrap..
 
-This .effect file is meant to be used with Exeldro's fantastic OBS-shaderfilter. Simply extract to obs-shaderfilter's examples folder to easily load the .effect filter from file into a new User-defined shader.
+This .effect file is meant to be used with Exeldro's fantastic OBS-shaderfilter. <a href="https://github.com/exeldro/obs-shaderfilter/releases">-OBSshaderfilter installers here-</a> Simply extract to obs-shaderfilter's examples folder to easily load the .effect filter from file into a new User-defined shader.
 
 Hope this helps you!
 -graveyard

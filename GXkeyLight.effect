@@ -1,4 +1,4 @@
-//GXkeyLight 1.2 by graveyard420woo (linear Keylight + red halo neutralizer + 2-ring edge cleanup)
+//GXkeyLight 1.3 by graveyard420woo
 uniform float4x4 ViewProj;
 uniform texture2d image;
 
@@ -8,7 +8,7 @@ uniform texture2d image;
 uniform string GX_Banner<
     string label = " ";
     string widget_type = "info";
-> = "<pre><font color='#eee80a'>╔════════════════════════════════════════════╗\n║   ▄▄▄  ▄ ▄ █ ▄ ▄▄▄ ▄ ▄ █   ▄ ▄▄▄ █    ▄    ║\n║  █ ▄▄  ▀▄▀ █▀▄ █▀█ ▀▄▀ █   █ █▄█ █▀▄ ▀█▀   ║\n║  ▀▄▄█  ▄▀▄ █ ▀ ▀▄▄  ▄▀ █▄▄ █ ▄▄▀ █ █  ▀▄   ║\n║ ░▒▓ GXkeyLight v1.2 // GRAVEYARD420WOO ▓▒░ ║\n╚════════════════════════════════════════════╝</font></pre>";
+> = "<pre><font color='#eee80a'>╔════════════════════════════════════════════╗\n║   ▄▄▄  ▄ ▄ █ ▄ ▄▄▄ ▄ ▄ █   ▄ ▄▄▄ █    ▄    ║\n║  █ ▄▄  ▀▄▀ █▀▄ █▀█ ▀▄▀ █   █ █▄█ █▀▄ ▀█▀   ║\n║  ▀▄▄█  ▄▀▄ █ ▀ ▀▄▄  ▄▀ █▄▄ █ ▄▄▀ █ █  ▀▄   ║\n║ ░▒▓ GXkeyLight v1.3 // graveyard420woo ▓▒░ ║\n╚════════════════════════════════════════════╝</font></pre><!--";
 
 // ==========================================
 // 1. KEYLIGHT CORE PARAMETERS
@@ -104,7 +104,77 @@ uniform float4 Replace_Colour<
 > = {0.5, 0.5, 0.5, 1.0};
 
 // ==========================================
-// 2. TIGHT-TOLERANCE MATTE CHOKE & EDGE CLEANUP
+// 2. DESPILL UNCOVER (LUMA RANGES)
+// ==========================================
+uniform float Despill_Uncover_Dark<
+    string label = "Despill Uncover - Dark (Shadows)";
+    string widget_type = "slider";
+    float minimum = 0.0;
+    float maximum = 1.0;
+    float step = 0.01;
+> = 0.0;
+
+uniform float Despill_Uncover_Mid<
+    string label = "Despill Uncover - Mid (Midtones)";
+    string widget_type = "slider";
+    float minimum = 0.0;
+    float maximum = 1.0;
+    float step = 0.01;
+> = 0.0;
+
+uniform float Despill_Uncover_Light<
+    string label = "Despill Uncover - Light (Highlights)";
+    string widget_type = "slider";
+    float minimum = 0.0;
+    float maximum = 1.0;
+    float step = 0.01;
+> = 0.0;
+
+uniform float Despill_Uncover_Edge_Protect<
+    string label = "Despill Uncover - Edge Protect";
+    string widget_type = "slider";
+    float minimum = 0.0;
+    float maximum = 1.0;
+    float step = 0.01;
+> = 0.0;
+
+// ==========================================
+// 3. 4:2:0 CHROMA & EDGE CHATTER REDUCTION
+// ==========================================
+uniform float Chroma_PreSmooth<
+    string label = "4:2:0 Chroma Pre-Smooth (Hair-Safe)";
+    string widget_type = "slider";
+    float minimum = 0.0;
+    float maximum = 1.0;
+    float step = 0.01;
+> = 0.0;
+
+uniform float Chroma_Smooth_Radius<
+    string label = "Chroma Pre-Smooth Radius (px)";
+    string widget_type = "slider";
+    float minimum = 0.5;
+    float maximum = 4.0;
+    float step = 0.25;
+> = 1.5;
+
+uniform float Edge_Chatter_Reduce<
+    string label = "Edge Chatter Reduce (Bilateral + Despeckle)";
+    string widget_type = "slider";
+    float minimum = 0.0;
+    float maximum = 1.0;
+    float step = 0.01;
+> = 0.0;
+
+uniform float Matte_Clip_Softness<
+    string label = "Clip Knee Softness (Anti-Fizz)";
+    string widget_type = "slider";
+    float minimum = 0.0;
+    float maximum = 1.0;
+    float step = 0.01;
+> = 0.0;
+
+// ==========================================
+// 4. TIGHT-TOLERANCE MATTE CHOKE & EDGE CLEANUP
 // ==========================================
 uniform float Matte_Choke<
     string label = "Matte Choke (-Grow / +Shrink)";
@@ -115,7 +185,7 @@ uniform float Matte_Choke<
 > = 0.0;
 
 uniform float Choke_Radius<
-    string label = "Choke / Edge Radius (px)";
+    string label = "Choke Radius (px)";
     string widget_type = "slider";
     float minimum = 0.25;
     float maximum = 12.0;
@@ -130,13 +200,21 @@ uniform float Edge_Jitter_Cleanup<
     float step = 0.01;
 > = 0.35;
 
+uniform float Edge_Blur_Radius<
+    string label = "Edge Blur Radius (px)";
+    string widget_type = "slider";
+    float minimum = 0.5;
+    float maximum = 12.0;
+    float step = 0.25;
+> = 3.0;
+
 uniform float4 Edge_Tint<
     string label = "Edge Color Trim / De-fringe";
     string widget_type = "color";
 > = {1.0, 1.0, 1.0, 1.0};
 
 // ==========================================
-// 3. LIGHTWRAP (AMBIENT)
+// 5. LIGHTWRAP (AMBIENT)
 // ==========================================
 uniform float Lightwrap_Intensity<
     string label = "Lightwrap Intensity";
@@ -160,7 +238,7 @@ uniform float Lightwrap_Falloff<
 > = 1.2;
 
 // ==========================================
-// 4. DIAGNOSTIC VIEW MODE
+// 6. DIAGNOSTIC VIEW MODE
 // ==========================================
 uniform int View_Mode<
     string label = "View";
@@ -173,6 +251,10 @@ uniform int View_Mode<
     string option_2_label = "Status";
     int option_3_value = 3;
     string option_3_label = "Edge Matte";
+    int option_4_value = 4;
+    string option_4_label = "Despill Uncover Mask";
+    int option_5_value = 5;
+    string option_5_label = "Pre-Smoothed Plate";
 > = 0;
 
 uniform float2 uv_pixel_interval;
@@ -209,47 +291,95 @@ float3 kl_linear_to_srgb(float3 c) {
     return lerp(low, high, step(float3(0.0031308, 0.0031308, 0.0031308), c));
 }
 
-float kl_luma(float3 lin_c) {
-    return dot(lin_c, float3(0.2126, 0.7152, 0.0722));
+float kl_luma(float3 c) {
+    return dot(c, float3(0.2126, 0.7152, 0.0722));
 }
 
-float3 kl_reorder(float3 col, float3 scr_ref) {
+float3 kl_rgb_to_ycbcr(float3 c) {
+    float y  =  0.2126   * c.r + 0.7152   * c.g + 0.0722   * c.b;
+    float cb = -0.114572 * c.r - 0.385428 * c.g + 0.5      * c.b;
+    float cr =  0.5      * c.r - 0.454153 * c.g - 0.045847 * c.b;
+    return float3(y, cb, cr);
+}
+
+float3 kl_ycbcr_to_rgb(float3 ycc) {
+    float r = ycc.x + 1.5748   * ycc.z;
+    float g = ycc.x - 0.187324 * ycc.y - 0.468124 * ycc.z;
+    float b = ycc.x + 1.8556   * ycc.y;
+    return float3(r, g, b);
+}
+
+int kl_dominant_channel(float3 scr_ref) {
     if (scr_ref.g >= scr_ref.r && scr_ref.g >= scr_ref.b) {
-        return float3(col.g, col.b, col.r);
+        return 0;
     } else if (scr_ref.b >= scr_ref.r && scr_ref.b >= scr_ref.g) {
-        return float3(col.b, col.r, col.g);
-    } else {
-        return float3(col.r, col.g, col.b);
+        return 1;
     }
+    return 2;
 }
 
-float4 eval_keylight_sample(float2 sample_uv, float3 scr, float3 a_bias, float3 d_bias, float3 rep_col) {
-    float4 src    = image.Sample(textureSampler, sample_uv);
+float3 kl_reorder_idx(float3 col, int dom) {
+    if (dom == 0) {
+        return float3(col.g, col.b, col.r);
+    } else if (dom == 1) {
+        return float3(col.b, col.r, col.g);
+    }
+    return float3(col.r, col.g, col.b);
+}
+
+float kl_uncover_weight(float3 orig_srgb, float alpha_val) {
+    float luma_p  = kl_luma(orig_srgb);
+    float t_mid   = smoothstep(0.12, 0.45, luma_p);
+    float t_light = smoothstep(0.55, 0.88, luma_p);
+    float w_dark  = 1.0 - t_mid;
+    float w_light = t_light;
+    float w_mid   = saturate(1.0 - w_dark - w_light);
+
+    float uncover = saturate(
+        w_dark  * Despill_Uncover_Dark +
+        w_mid   * Despill_Uncover_Mid +
+        w_light * Despill_Uncover_Light
+    );
+
+    if (Despill_Uncover_Edge_Protect > 0.001) {
+        float edge_zone = 1.0 - smoothstep(0.65, 0.99, alpha_val);
+        uncover *= (1.0 - Despill_Uncover_Edge_Protect * edge_zone);
+    }
+    return uncover;
+}
+
+float4 eval_keylight_core(
+    float3 rgb_key,
+    float3 orig_srgb,
+    float3 orig_lin,
+    float  src_a,
+    float3 a_bias,
+    float3 d_bias,
+    float3 scr_d,
+    float  s_scr_a,
+    float  s_scr_d,
+    int    dom_a,
+    int    dom_d,
+    int    scr_is_green,
+    float  clip_range,
+    float3 rep_col,
+    float  rep_luma,
+    int    has_uncover
+) {
     float3 v_zero = float3(0.0, 0.0, 0.0);
-    float3 rgb    = kl_srgb_to_linear(saturate(src.rgb));
 
     // 1. MATTE EXTRACTION (Alpha_Bias space, linear Screen_Gain)
-    float3 pix_a = rgb / a_bias;
-    float3 scr_a = scr / a_bias;
-
-    float3 pa_ord = kl_reorder(pix_a, scr_a);
-    float3 sa_ord = kl_reorder(scr_a, scr_a);
-
+    float3 pix_a  = rgb_key / a_bias;
+    float3 pa_ord = kl_reorder_idx(pix_a, dom_a);
     float s_pix_a = pa_ord.x - lerp(pa_ord.y, pa_ord.z, Screen_Balance);
-    float s_scr_a = max(sa_ord.x - lerp(sa_ord.y, sa_ord.z, Screen_Balance), 0.00001);
 
     float t_alpha   = max(Screen_Gain * (s_pix_a / s_scr_a), 0.0);
     float alpha_raw = 1.0 - t_alpha;
 
     // 2. DESPILL (Decoupled from Screen_Gain, computed in Despill_Bias space)
-    float3 pix_d = rgb / d_bias;
-    float3 scr_d = scr / d_bias;
-
-    float3 pd_ord = kl_reorder(pix_d, scr_d);
-    float3 sd_ord = kl_reorder(scr_d, scr_d);
-
+    float3 pix_d  = rgb_key / d_bias;
+    float3 pd_ord = kl_reorder_idx(pix_d, dom_d);
     float s_pix_d = pd_ord.x - lerp(pd_ord.y, pd_ord.z, Screen_Balance);
-    float s_scr_d = max(sd_ord.x - lerp(sd_ord.y, sd_ord.z, Screen_Balance), 0.00001);
 
     float t_despill  = max(Despill_Strength * (s_pix_d / s_scr_d), 0.0);
     float3 despilled = max(v_zero, (pix_d - t_despill * scr_d) * d_bias);
@@ -261,7 +391,7 @@ float4 eval_keylight_sample(float2 sample_uv, float3 scr, float3 a_bias, float3 
         float halo_mask  = spill_zone * edge_zone;
 
         if (halo_mask > 0.0001) {
-            if (scr.g >= scr.r && scr.g >= scr.b) {
+            if (scr_is_green == 1) {
                 float gb_floor   = max(despilled.g, despilled.b);
                 float red_excess = max(0.0, despilled.r - gb_floor);
                 despilled.r     -= red_excess * Red_Halo_Neutralize * halo_mask;
@@ -271,12 +401,16 @@ float4 eval_keylight_sample(float2 sample_uv, float3 scr, float3 a_bias, float3 
         }
     }
 
-    // 4. BRIGHT FOREGROUND PROTECTION & CLIPPING
+    // 4. BRIGHT FOREGROUND PROTECTION & CLIPPING (with optional Anti-Fizz Knee)
     float max_fg       = max(despilled.r, max(despilled.g, despilled.b));
     float alpha_bright = max(alpha_raw, max_fg);
 
-    float clip_range  = max(Clip_White - Clip_Black, 0.00001);
-    float alpha_final = saturate((alpha_bright - Clip_Black) / clip_range);
+    float alpha_lin   = saturate((alpha_bright - Clip_Black) / clip_range);
+    float alpha_final = alpha_lin;
+    if (Matte_Clip_Softness > 0.001) {
+        float alpha_smooth = alpha_lin * alpha_lin * (3.0 - 2.0 * alpha_lin);
+        alpha_final        = lerp(alpha_lin, alpha_smooth, Matte_Clip_Softness);
+    }
 
     // 5. SCREEN REPLACE METHOD
     float alpha_b      = saturate(alpha_bright);
@@ -287,36 +421,80 @@ float4 eval_keylight_sample(float2 sample_uv, float3 scr, float3 a_bias, float3 
     } else if (alpha_final > alpha_b) {
         float alpha_diff = alpha_final - alpha_b;
         if (Replace_Method == 1) {
-            rgb_premult = max(v_zero, despilled + alpha_diff * rgb);
+            rgb_premult = max(v_zero, despilled + alpha_diff * rgb_key);
         } else if (Replace_Method == 2) {
             rgb_premult = max(v_zero, despilled + alpha_diff * rep_col);
         } else if (Replace_Method == 3) {
-            float rep_luma  = max(kl_luma(rep_col), 0.0001);
             float fg_luma   = kl_luma(despilled) / max(alpha_b, 0.05);
             float3 soft_rep = rep_col * (min(fg_luma, 1.0) / rep_luma);
             rgb_premult     = max(v_zero, despilled + alpha_diff * soft_rep);
         }
     }
 
-    return float4(rgb_premult, alpha_final * src.a);
+    // 6. DESPILL UNCOVER (Mix original non-despilled pixels back by Dark/Mid/Light range)
+    if (has_uncover == 1) {
+        float uncover       = kl_uncover_weight(orig_srgb, alpha_final);
+        float3 orig_premult = orig_lin * alpha_final;
+        rgb_premult         = lerp(rgb_premult, orig_premult, uncover);
+    }
+
+    return float4(rgb_premult, alpha_final * src_a);
+}
+
+float4 eval_keylight_sample(
+    float2 sample_uv,
+    float3 a_bias,
+    float3 d_bias,
+    float3 scr_d,
+    float  s_scr_a,
+    float  s_scr_d,
+    int    dom_a,
+    int    dom_d,
+    int    scr_is_green,
+    float  clip_range,
+    float3 rep_col,
+    float  rep_luma,
+    int    has_uncover
+) {
+    float4 src       = image.Sample(textureSampler, sample_uv);
+    float3 orig_srgb = saturate(src.rgb);
+    float3 orig_lin  = kl_srgb_to_linear(orig_srgb);
+    return eval_keylight_core(
+        orig_lin, orig_srgb, orig_lin, src.a,
+        a_bias, d_bias, scr_d, s_scr_a, s_scr_d,
+        dom_a, dom_d, scr_is_green, clip_range, rep_col, rep_luma, has_uncover
+    );
 }
 
 float4 PSKeylight(VertData v_in) : TARGET {
     float3 v_eps  = float3(0.00001, 0.00001, 0.00001);
     float3 v_zero = float3(0.0, 0.0, 0.0);
 
-    float3 scr     = kl_srgb_to_linear(Screen_Colour.rgb);
-    float3 a_bias  = max(kl_srgb_to_linear(Alpha_Bias.rgb), v_eps);
-    float3 d_bias  = a_bias;
+    // Precompute key invariants once per pixel
+    float3 scr    = kl_srgb_to_linear(Screen_Colour.rgb);
+    float3 a_bias = max(kl_srgb_to_linear(Alpha_Bias.rgb), v_eps);
+    float3 d_bias = a_bias;
     if (Lock_Despill_Bias == 0) {
         d_bias = max(kl_srgb_to_linear(Despill_Bias.rgb), v_eps);
     }
-    float3 rep_col = kl_srgb_to_linear(Replace_Colour.rgb);
 
-    // Center pixel key
-    float4 center      = eval_keylight_sample(v_in.uv, scr, a_bias, d_bias, rep_col);
-    float alpha_final  = center.a;
-    float3 rgb_premult = center.rgb;
+    float3 scr_a  = scr / a_bias;
+    float3 scr_d  = scr / d_bias;
+    int    dom_a  = kl_dominant_channel(scr_a);
+    int    dom_d  = kl_dominant_channel(scr_d);
+
+    float3 sa_ord = kl_reorder_idx(scr_a, dom_a);
+    float3 sd_ord = kl_reorder_idx(scr_d, dom_d);
+    float  s_scr_a = max(sa_ord.x - lerp(sa_ord.y, sa_ord.z, Screen_Balance), 0.00001);
+    float  s_scr_d = max(sd_ord.x - lerp(sd_ord.y, sd_ord.z, Screen_Balance), 0.00001);
+
+    int    scr_is_green = (scr.g >= scr.r && scr.g >= scr.b) ? 1 : 0;
+    float  clip_range   = max(Clip_White - Clip_Black, 0.00001);
+    float3 rep_col      = kl_srgb_to_linear(Replace_Colour.rgb);
+    float  rep_luma     = max(kl_luma(rep_col), 0.0001);
+    int    has_uncover  = ((Despill_Uncover_Dark > 0.001) ||
+                           (Despill_Uncover_Mid > 0.001) ||
+                           (Despill_Uncover_Light > 0.001)) ? 1 : 0;
 
     float2 px = uv_pixel_interval;
     if (px.x <= 0.0 || px.y <= 0.0) {
@@ -324,88 +502,250 @@ float4 PSKeylight(VertData v_in) : TARGET {
     }
 
     float2 dirs[8];
-    dirs[0] = float2( 1.0,  0.0);
-    dirs[1] = float2(-1.0,  0.0);
-    dirs[2] = float2( 0.0,  1.0);
-    dirs[3] = float2( 0.0, -1.0);
+    dirs[0] = float2( 1.0,    0.0);
+    dirs[1] = float2(-1.0,    0.0);
+    dirs[2] = float2( 0.0,    1.0);
+    dirs[3] = float2( 0.0,   -1.0);
     dirs[4] = float2( 0.7071,  0.7071);
     dirs[5] = float2(-0.7071,  0.7071);
     dirs[6] = float2( 0.7071, -0.7071);
     dirs[7] = float2(-0.7071, -0.7071);
 
+    // 22.5-degree rotated inner ring directions for isotropic gap-free Gaussian blur
+    float2 dirs_rot[8];
+    dirs_rot[0] = float2( 0.9239,  0.3827);
+    dirs_rot[1] = float2( 0.3827,  0.9239);
+    dirs_rot[2] = float2(-0.3827,  0.9239);
+    dirs_rot[3] = float2(-0.9239,  0.3827);
+    dirs_rot[4] = float2(-0.9239, -0.3827);
+    dirs_rot[5] = float2(-0.3827, -0.9239);
+    dirs_rot[6] = float2( 0.3827, -0.9239);
+    dirs_rot[7] = float2( 0.9239, -0.3827);
+
     // ==========================================
-    // 2-RING EDGE MATTE, JITTER CLEANUP & CHOKE
+    // 1. CENTER SAMPLE + LUMA-PRESERVING 4:2:0 CHROMA PRE-SMOOTH
+    // ==========================================
+    float4 center_src  = image.Sample(textureSampler, v_in.uv);
+    float3 orig_srgb   = saturate(center_src.rgb);
+    float3 orig_lin    = kl_srgb_to_linear(orig_srgb);
+    float3 key_srgb    = orig_srgb;
+    float3 key_lin     = orig_lin;
+
+    if (Chroma_PreSmooth > 0.001 && Chroma_Smooth_Radius > 0.01) {
+        float3 ycc_c  = kl_rgb_to_ycbcr(orig_srgb);
+        float  cb_sum = ycc_c.y * 1.0;
+        float  cr_sum = ycc_c.z * 1.0;
+        float  w_sum  = 1.0;
+
+        for (int c_i = 0; c_i < 8; c_i++) {
+            float3 n_srgb = saturate(image.Sample(textureSampler, v_in.uv + dirs[c_i] * px * Chroma_Smooth_Radius).rgb);
+            float3 ycc_n  = kl_rgb_to_ycbcr(n_srgb);
+            float  dy     = ycc_n.x - ycc_c.x;
+            float  sp_w   = (c_i < 4) ? 1.0 : 0.7071;
+            float  w_luma = exp(-(dy * dy) * 180.0) * sp_w;
+            cb_sum       += ycc_n.y * w_luma;
+            cr_sum       += ycc_n.z * w_luma;
+            w_sum        += w_luma;
+        }
+
+        // Preserve center Y (100% full-res hair luma), smooth only blocky Cb/Cr chroma
+        float3 ycc_smooth  = float3(ycc_c.x, cb_sum / w_sum, cr_sum / w_sum);
+        float3 smooth_srgb = saturate(kl_ycbcr_to_rgb(ycc_smooth));
+        key_srgb           = lerp(orig_srgb, smooth_srgb, Chroma_PreSmooth);
+        key_lin            = kl_srgb_to_linear(key_srgb);
+    }
+
+    if (View_Mode == 5) {
+        return float4(key_srgb, 1.0);
+    }
+
+    float4 center      = eval_keylight_core(
+        key_lin, orig_srgb, orig_lin, center_src.a,
+        a_bias, d_bias, scr_d, s_scr_a, s_scr_d,
+        dom_a, dom_d, scr_is_green, clip_range, rep_col, rep_luma, has_uncover
+    );
+    float alpha_final  = center.a;
+    float3 rgb_premult = center.rgb;
+
+    if (View_Mode == 4) {
+        float u_vis = (has_uncover == 1) ? kl_uncover_weight(orig_srgb, alpha_final) : 0.0;
+        return float4(u_vis, u_vis, u_vis, 1.0);
+    }
+
+    // ==========================================
+    // 2. EDGE CHATTER REDUCE (3x3 DESPECKLE + BILATERAL ALPHA)
+    // ==========================================
+    // Kills isolated 1px noise dots & pinholes while keeping 1px hair tips intact,
+    // and smooths small-amplitude alpha chatter without blurring high-contrast hair.
+    if (Edge_Chatter_Reduce > 0.001) {
+        float2 grid_offsets[8];
+        grid_offsets[0] = float2( 1.0,  0.0);
+        grid_offsets[1] = float2(-1.0,  0.0);
+        grid_offsets[2] = float2( 0.0,  1.0);
+        grid_offsets[3] = float2( 0.0, -1.0);
+        grid_offsets[4] = float2( 1.0,  1.0);
+        grid_offsets[5] = float2(-1.0,  1.0);
+        grid_offsets[6] = float2( 1.0, -1.0);
+        grid_offsets[7] = float2(-1.0, -1.0);
+
+        float  n_min       = 1.0;
+        float  n_max       = 0.0;
+        float  b_alpha_sum = alpha_final * 0.5;
+        float3 b_rgb_sum   = rgb_premult * 0.5;
+        float  b_w_sum     = 0.5;
+
+        for (int k = 0; k < 8; k++) {
+            float4 s_k = eval_keylight_sample(
+                v_in.uv + grid_offsets[k] * px,
+                a_bias, d_bias, scr_d, s_scr_a, s_scr_d,
+                dom_a, dom_d, scr_is_green, clip_range, rep_col, rep_luma, has_uncover
+            );
+            n_min      = min(n_min, s_k.a);
+            n_max      = max(n_max, s_k.a);
+
+            float da   = s_k.a - alpha_final;
+            float sp_w = (k < 4) ? 1.0 : 0.7071;
+            float w_b  = sp_w * exp(-(da * da) * 28.0);
+            b_alpha_sum += s_k.a * w_b;
+            b_rgb_sum   += s_k.rgb * w_b;
+            b_w_sum     += w_b;
+        }
+
+        float alpha_bilat = b_alpha_sum / b_w_sum;
+        float alpha_clean = clamp(alpha_bilat, n_min, n_max);
+        float alpha_new   = lerp(alpha_final, alpha_clean, Edge_Chatter_Reduce);
+
+        if (alpha_new < alpha_final) {
+            rgb_premult = (alpha_final > 0.0001) ? (rgb_premult * (alpha_new / alpha_final)) : v_zero;
+        } else if (alpha_new > alpha_final) {
+            float3 b_fg = (b_alpha_sum > 0.0001) ? (b_rgb_sum / b_alpha_sum) : v_zero;
+            rgb_premult += (alpha_new - alpha_final) * b_fg;
+        }
+        alpha_final = alpha_new;
+    }
+
+    // ==========================================
+    // 3. ISOTROPIC 17-TAP EDGE JITTER BLUR, CHOKE & LIGHTWRAP
     // ==========================================
     float edge_matte = 0.0;
-    bool need_spatial = (abs(Matte_Choke) > 0.0001) ||
-                        (Edge_Jitter_Cleanup > 0.001) ||
-                        (Lightwrap_Intensity > 0.001) ||
-                        (View_Mode == 3);
+    bool need_blur   = (Edge_Jitter_Cleanup > 0.001) ||
+                       (Lightwrap_Intensity > 0.001) ||
+                       (View_Mode == 3);
+    bool need_choke  = (abs(Matte_Choke) > 0.0001) && (Choke_Radius > 0.01);
 
-    if (need_spatial && Choke_Radius > 0.01) {
-        float alpha_min   = alpha_final;
-        float alpha_max   = alpha_final;
-        float alpha_w_sum = alpha_final * 1.5;
-        float3 rgb_w_sum  = rgb_premult * 1.5;
-        float weight_sum  = 1.5;
+    bool run_blur    = need_blur && (Edge_Blur_Radius > 0.01);
 
-        // Inner ring (4 cardinal taps at 0.5x radius for gap-free blur & choke)
-        for (int j = 0; j < 4; j++) {
-            float2 offset_in = dirs[j] * px * (Choke_Radius * 0.5);
-            float4 s_in      = eval_keylight_sample(v_in.uv + offset_in, scr, a_bias, d_bias, rep_col);
-            alpha_min        = min(alpha_min, s_in.a);
-            alpha_max        = max(alpha_max, s_in.a);
-            alpha_w_sum     += s_in.a * 1.5;
-            rgb_w_sum       += s_in.rgb * 1.5;
-            weight_sum      += 1.5;
+    float  blur_a_min     = alpha_final;
+    float  blur_a_max     = alpha_final;
+    float  blur_a_sum     = alpha_final;
+    float3 blur_rgb_sum   = rgb_premult;
+    float  blur_w_sum     = 1.0;
+
+    if (run_blur) {
+        // Inner ring (8 rotated taps at 0.5x Edge_Blur_Radius)
+        for (int j = 0; j < 8; j++) {
+            float4 s_in   = eval_keylight_sample(
+                v_in.uv + dirs_rot[j] * px * (Edge_Blur_Radius * 0.5),
+                a_bias, d_bias, scr_d, s_scr_a, s_scr_d,
+                dom_a, dom_d, scr_is_green, clip_range, rep_col, rep_luma, has_uncover
+            );
+            blur_a_min    = min(blur_a_min, s_in.a);
+            blur_a_max    = max(blur_a_max, s_in.a);
+            blur_a_sum   += s_in.a * 0.75;
+            blur_rgb_sum += s_in.rgb * 0.75;
+            blur_w_sum   += 0.75;
         }
 
-        // Outer ring (8 taps at 1.0x radius)
+        // Outer ring (8 taps at 1.0x Edge_Blur_Radius)
         for (int i = 0; i < 8; i++) {
-            float2 offset = dirs[i] * px * Choke_Radius;
-            float4 s      = eval_keylight_sample(v_in.uv + offset, scr, a_bias, d_bias, rep_col);
-            alpha_min     = min(alpha_min, s.a);
-            alpha_max     = max(alpha_max, s.a);
-            alpha_w_sum  += s.a;
-            rgb_w_sum    += s.rgb;
-            weight_sum   += 1.0;
+            float4 s_out  = eval_keylight_sample(
+                v_in.uv + dirs[i] * px * Edge_Blur_Radius,
+                a_bias, d_bias, scr_d, s_scr_a, s_scr_d,
+                dom_a, dom_d, scr_is_green, clip_range, rep_col, rep_luma, has_uncover
+            );
+            blur_a_min    = min(blur_a_min, s_out.a);
+            blur_a_max    = max(blur_a_max, s_out.a);
+            blur_a_sum   += s_out.a * 0.45;
+            blur_rgb_sum += s_out.rgb * 0.45;
+            blur_w_sum   += 0.45;
         }
 
-        float alpha_blur = alpha_w_sum / weight_sum;
-        float3 rgb_blur  = rgb_w_sum / weight_sum;
+        float  alpha_blur     = blur_a_sum / blur_w_sum;
+        float3 rgb_blur       = blur_rgb_sum / blur_w_sum;
+        float  blur_range     = blur_a_max - blur_a_min;
+        edge_matte            = saturate(blur_range * 2.0);
 
-        edge_matte = saturate((alpha_max - alpha_min) * 2.0);
+        // Edge Jitter Blur: smooth edge-band gate so slider sweeps cleanly 0% -> 100%
+        if (Edge_Jitter_Cleanup > 0.001) {
+            float blur_edge_mask = smoothstep(0.01, 0.25, blur_range);
+            float smooth_factor  = saturate(Edge_Jitter_Cleanup * blur_edge_mask);
+            alpha_final = lerp(alpha_final, alpha_blur, smooth_factor);
+            rgb_premult = lerp(rgb_premult, rgb_blur, smooth_factor);
+        }
+    }
 
-        // 1. Edge Jitter Cleanup (smooths perimeter compression chatter before choking)
-        float smooth_factor = saturate(Edge_Jitter_Cleanup * edge_matte);
-        alpha_final = lerp(alpha_final, alpha_blur, smooth_factor);
-        rgb_premult = lerp(rgb_premult, rgb_blur, smooth_factor);
+    // Tight-Tolerance Matte Choke (-1.0 = Dilate/Grow, +1.0 = Erode/Shrink)
+    if (need_choke) {
+        float  choke_min     = blur_a_min;
+        float  choke_max     = blur_a_max;
+        float  choke_a_sum   = blur_a_sum;
+        float3 choke_rgb_sum = blur_rgb_sum;
 
-        // 2. Tight-Tolerance Matte Choke (-1.0 = Dilate/Grow, +1.0 = Erode/Shrink)
+        // Reuse blur ring if radii match; otherwise sample dedicated Choke_Radius
+        if (!run_blur || abs(Choke_Radius - Edge_Blur_Radius) >= 0.05) {
+            choke_min     = alpha_final;
+            choke_max     = alpha_final;
+            choke_a_sum   = alpha_final * 1.5;
+            choke_rgb_sum = rgb_premult * 1.5;
+
+            for (int cj = 0; cj < 4; cj++) {
+                float4 sc_in   = eval_keylight_sample(
+                    v_in.uv + dirs[cj] * px * (Choke_Radius * 0.5),
+                    a_bias, d_bias, scr_d, s_scr_a, s_scr_d,
+                    dom_a, dom_d, scr_is_green, clip_range, rep_col, rep_luma, has_uncover
+                );
+                choke_min      = min(choke_min, sc_in.a);
+                choke_max      = max(choke_max, sc_in.a);
+                choke_a_sum   += sc_in.a * 1.5;
+                choke_rgb_sum += sc_in.rgb * 1.5;
+            }
+            for (int ci = 0; ci < 8; ci++) {
+                float4 sc_out  = eval_keylight_sample(
+                    v_in.uv + dirs[ci] * px * Choke_Radius,
+                    a_bias, d_bias, scr_d, s_scr_a, s_scr_d,
+                    dom_a, dom_d, scr_is_green, clip_range, rep_col, rep_luma, has_uncover
+                );
+                choke_min      = min(choke_min, sc_out.a);
+                choke_max      = max(choke_max, sc_out.a);
+                choke_a_sum   += sc_out.a;
+                choke_rgb_sum += sc_out.rgb;
+            }
+            if (!run_blur) {
+                edge_matte = saturate((choke_max - choke_min) * 2.0);
+            }
+        }
+
         float alpha_choked = alpha_final;
         if (Matte_Choke > 0.0) {
-            alpha_choked = lerp(alpha_final, alpha_min, Matte_Choke);
-        } else if (Matte_Choke < 0.0) {
-            alpha_choked = lerp(alpha_final, alpha_max, -Matte_Choke);
+            alpha_choked = lerp(alpha_final, choke_min, Matte_Choke);
+        } else {
+            alpha_choked = lerp(alpha_final, choke_max, -Matte_Choke);
         }
 
         if (alpha_choked < alpha_final) {
-            if (alpha_final > 0.0001) {
-                rgb_premult *= (alpha_choked / alpha_final);
-            } else {
-                rgb_premult = v_zero;
-            }
+            rgb_premult = (alpha_final > 0.0001) ? (rgb_premult * (alpha_choked / alpha_final)) : v_zero;
         } else if (alpha_choked > alpha_final) {
-            float3 fg_straight_avg = (alpha_w_sum > 0.0001) ? (rgb_w_sum / alpha_w_sum) : v_zero;
+            float3 fg_straight_avg = (choke_a_sum > 0.0001) ? (choke_rgb_sum / choke_a_sum) : v_zero;
             rgb_premult += (alpha_choked - alpha_final) * fg_straight_avg;
         }
         alpha_final = alpha_choked;
+    }
 
-        // 3. Edge Color Trim / De-fringe
+    // Edge Color Trim / De-fringe & Ambient Lightwrap
+    if (run_blur || need_choke) {
         float3 edge_trim = kl_srgb_to_linear(Edge_Tint.rgb);
         rgb_premult = lerp(rgb_premult, rgb_premult * edge_trim, edge_matte);
 
-        // 4. Ambient Lightwrap
         if (Lightwrap_Intensity > 0.001 && edge_matte > 0.0001) {
             float3 lw_col   = kl_srgb_to_linear(Lightwrap_Color.rgb) * Lightwrap_Intensity;
             float wrap_fall = pow(max(edge_matte, 0.0001), Lightwrap_Falloff);
